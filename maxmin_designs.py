@@ -301,9 +301,9 @@ def main():
     n90_mm = find_sample_size(xi, theta, 0.90)
     n90_bl = find_sample_size(xi_bl, theta, 0.90)
 
-    print(f"\n=======================================================")
+    print("\n=======================================================")
     print(f"DESIGN: {args.graph.upper()} GRAPH | K = {K} | N = {N} | delta = {delta}")
-    print(f"=======================================================")
+    print("=======================================================")
     print(f"Max-Min Allocation Proportions: {[round(x, 4) for x in xi]}")
     print(f"Max-Min Integer Group Sizes:    {n_mm} (Sum = {sum(n_mm)})")
     print(f"Balanced Integer Group Sizes:   {n_bl} (Sum = {sum(n_bl)})")
