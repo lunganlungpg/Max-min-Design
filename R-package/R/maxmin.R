@@ -56,6 +56,10 @@ round_largest_remainder <- function(N, xi) {
 #' calc_ncp(c(92, 100, 94, 98, 96), c(0.413, 0.510, 0.617, 0.561, 0.604))
 calc_ncp <- function(n, theta) {
   K <- length(n)
+  if (K < 2 || length(theta) != K) stop("n and theta need the same length, at least 2")
+  if (any(theta <= 0 | theta >= 1)) {
+    stop("success probabilities must lie between 0 and 1, without 0 and 1")
+  }
   # Inverse-variance weights
   w <- n / (theta * (1 - theta))
   thK <- theta[K]
@@ -84,23 +88,41 @@ calc_power <- function(phi, df, alpha = 0.05) {
 
 #' Minimum total sample size for a target power
 #'
-#' Searches `N = K, K + 1, ...` and returns the first `N` whose rounded
-#' allocation (see [round_largest_remainder()]) reaches `target_power`.
+#' Returns the first `N` whose rounded allocation (see
+#' [round_largest_remainder()]) reaches `target_power`. The search starts just
+#' below the size that is needed without rounding, so it is fast for large `N`.
 #'
 #' @param xi Allocation proportions.
 #' @param theta Success probabilities.
 #' @param target_power Desired power.
 #' @param alpha Significance level.
 #' @param max_N Largest `N` to try.
-#' @return The smallest such `N`, or `NA` if not reached by `max_N`.
+#' @return The smallest such `N`, or `NA` if not reached by `max_N`, for example
+#'   because the treatments do not differ.
 #' @export
 #' @examples
 #' find_sample_size(c(3, 1, 2, 1, 1) / 8, c(0.413, 0.510, 0.617, 0.561, 0.604))
-find_sample_size <- function(xi, theta, target_power = 0.90, alpha = 0.05, max_N = 2000) {
+find_sample_size <- function(xi, theta, target_power = 0.90, alpha = 0.05, max_N = 1e6) {
   K <- length(xi)
   df <- K - 1
+  if (abs(sum(xi) - 1) > 1e-6 || any(xi < 0)) {
+    stop("the proportions xi must not be negative and must add up to 1")
+  }
+  if (target_power <= alpha || target_power >= 1) {
+    stop("target_power must lie between alpha and 1")
+  }
+  # The non-centrality grows in proportion to N. Rounding adds less than one unit
+  # to a group, so it cannot make up for more than 1 / min(xi) units in total.
+  per_unit <- calc_ncp(xi, theta)
+  if (per_unit < 1e-12) return(NA)
+  high <- 1
+  while (calc_power(high, df, alpha) < target_power) high <- 2 * high
+  needed <- stats::uniroot(function(phi) calc_power(phi, df, alpha) - target_power,
+                           c(0, high), tol = 1e-9)$root
+  first <- max(K, floor(needed / per_unit - 1 / min(xi[xi > 0])))
+  if (first > max_N) return(NA)
   crit <- stats::qchisq(1 - alpha, df = df)
-  for (N in K:max_N) {
+  for (N in first:max_N) {
     n <- round_largest_remainder(N, xi)
     phi <- calc_ncp(n, theta)
     pow <- stats::pchisq(crit, df = df, ncp = phi, lower.tail = FALSE)

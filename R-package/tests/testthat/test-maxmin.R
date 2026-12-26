@@ -29,3 +29,27 @@ test_that("demo functions return tables", {
   expect_equal(nrow(tab), 4)
   expect_true(all(tab$pi_MM > 0 & tab$pi_MM < 1))
 })
+
+test_that("the quick search finds the same size as trying every size", {
+  by_hand <- function(xi, theta, target) {
+    N <- length(xi)
+    while (calc_power(calc_ncp(round_largest_remainder(N, xi), theta), length(xi) - 1) < target) {
+      N <- N + 1
+    }
+    N
+  }
+  thetas <- list(c(0.413, 0.510, 0.617, 0.561, 0.604), c(0.05, 0.1, 0.05, 0.05, 0.2))
+  for (theta in thetas) for (xi in list(rep(0.2, 5), c(0.02, 0.08, 0.3, 0.3, 0.3))) {
+    for (target in c(0.5, 0.9)) {
+      expect_equal(find_sample_size(xi, theta, target), by_hand(xi, theta, target))
+    }
+  }
+})
+
+test_that("small differences and wrong input", {
+  xi <- c(4, 1, 1, 1, 1) / 8
+  expect_gt(find_sample_size(xi, c(0.49, rep(0.51, 4))), 20000)
+  expect_true(is.na(find_sample_size(rep(0.2, 5), rep(0.4, 5))))
+  expect_error(calc_ncp(c(10, 10), c(0, 0.5)), "between 0 and 1")
+  expect_error(find_sample_size(c(0.5, 0.4), c(0.2, 0.5)), "add up to 1")
+})

@@ -4,7 +4,7 @@
 \alias{find_sample_size}
 \title{Minimum total sample size for a target power}
 \usage{
-find_sample_size(xi, theta, target_power = 0.9, alpha = 0.05, max_N = 2000)
+find_sample_size(xi, theta, target_power = 0.9, alpha = 0.05, max_N = 1e+06)
 }
 \arguments{
 \item{xi}{Allocation proportions.}
@@ -18,11 +18,13 @@ find_sample_size(xi, theta, target_power = 0.9, alpha = 0.05, max_N = 2000)
 \item{max_N}{Largest \code{N} to try.}
 }
 \value{
-The smallest such \code{N}, or \code{NA} if not reached by \code{max_N}.
+The smallest such \code{N}, or \code{NA} if not reached by \code{max_N}, for example
+because the treatments do not differ.
 }
 \description{
-Searches \verb{N = K, K + 1, ...} and returns the first \code{N} whose rounded
-allocation (see \code{\link[=round_largest_remainder]{round_largest_remainder()}}) reaches \code{target_power}.
+Returns the first \code{N} whose rounded allocation (see
+\code{\link[=round_largest_remainder]{round_largest_remainder()}}) reaches \code{target_power}. The search starts just
+below the size that is needed without rounding, so it is fast for large \code{N}.
 }
 \examples{
 find_sample_size(c(3, 1, 2, 1, 1) / 8, c(0.413, 0.510, 0.617, 0.561, 0.604))

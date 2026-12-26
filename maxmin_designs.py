@@ -60,6 +60,10 @@ def calc_ncp(n, theta):
     group is the reference. Weights are inverse Bernoulli variances.
     """
     K = len(n)
+    if K < 2 or len(theta) != K:
+        raise ValueError("n and theta need the same length, at least 2")
+    if not all(0.0 < t < 1.0 for t in theta):
+        raise ValueError("success probabilities must lie between 0 and 1, without 0 and 1")
     w = [n[j] / (theta[j] * (1.0 - theta[j])) for j in range(K)]
     thK = theta[-1]
     term1 = sum(w[j] * ((theta[j] - thK)**2) for j in range(K - 1))
@@ -198,15 +202,44 @@ def calc_power(phi, df, alpha=0.05):
     c = chi2_inv(1.0 - alpha, df)
     return 1.0 - ncx2_cdf(c, df, phi)
 
-def find_sample_size(xi, theta, target_power=0.90, alpha=0.05, max_N=2000):
+def _first_candidate(xi, theta, target_power, alpha):
+    """A total N below which no allocation in the proportions ``xi`` can be enough.
+
+    The non-centrality grows in proportion to N. Rounding adds less than one unit to
+    a group, so it cannot make up for more than 1 / min(xi) units in total.
+    Returns ``None`` if the treatments do not differ at all.
+    """
+    per_unit = calc_ncp(xi, theta)
+    if per_unit < 1e-12:
+        return None
+    low, high = 0.0, 1.0
+    while calc_power(high, len(xi) - 1, alpha) < target_power:
+        high *= 2.0
+    for _ in range(60):
+        middle = (low + high) / 2.0
+        if calc_power(middle, len(xi) - 1, alpha) < target_power:
+            low = middle
+        else:
+            high = middle
+    return int(low / per_unit - 1.0 / min(x for x in xi if x > 0))
+
+def find_sample_size(xi, theta, target_power=0.90, alpha=0.05, max_N=1000000):
     """Smallest total N whose rounded allocation reaches ``target_power``.
 
-    Returns ``None`` if the target is not reached by ``max_N``.
+    Returns ``None`` if the target is not reached by ``max_N``, for example because
+    the treatments do not differ.
     """
     K = len(xi)
     df = K - 1
+    if abs(sum(xi) - 1.0) > 1e-6 or min(xi) < 0:
+        raise ValueError("the proportions xi must not be negative and must add up to 1")
+    if not alpha < target_power < 1.0:
+        raise ValueError("target_power must lie between alpha and 1")
+    first = _first_candidate(xi, theta, target_power, alpha)
+    if first is None:
+        return None
     c = chi2_inv(1.0 - alpha, df)
-    for N in range(K, max_N + 1):
+    for N in range(max(K, first), max_N + 1):
         n = round_largest_remainder(N, xi)
         phi = calc_ncp(n, theta)
         pow_val = 1.0 - ncx2_cdf(c, df, phi)
@@ -276,6 +309,12 @@ def main():
     df = K - 1
     N = args.n
     delta = args.delta
+    if K < 2:
+        parser.error("--k must be at least 2")
+    if N < K:
+        parser.error("--n must be at least the number of treatments")
+    if not 0.0 < delta < 1.0:
+        parser.error("--delta must lie between 0 and 1")
 
     if args.graph == "tree":
         # Control vs K-1 treatments
